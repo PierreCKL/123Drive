@@ -18,7 +18,7 @@ def _position_to_group_key(position, decimals=1):
     return tuple(rounded.tolist())
 
 
-def convert_traffic_control_elements(traffic_lights: dict, _objects: dict, map: dict) -> list[dict]:
+def convert_traffic_control_elements(traffic_lights: dict, _objects: dict, map: dict) -> dict:
     """
     Convert dynamic map elements to Puffer traffic_control_elements.
 
@@ -30,7 +30,7 @@ def convert_traffic_control_elements(traffic_lights: dict, _objects: dict, map: 
     Returns:
         List of traffic control element dictionaries in Puffer format
     """
-    puffer_elements = []
+    puffer_traffic = {}
 
     for element_id, element_data in traffic_lights.items():
         position = element_data["position"]
@@ -62,9 +62,9 @@ def convert_traffic_control_elements(traffic_lights: dict, _objects: dict, map: 
             "controlled_lanes": controlled_lanes,
         }
 
-        puffer_elements.append(puffer_element)
+        puffer_traffic[int(element_id)] = puffer_element
 
-    next_id = max((e["id"] for e in puffer_elements), default=-1) + 1
+    next_id = max((e["id"] for e in puffer_traffic.values()), default=-1) + 1
     for element_id, element_data in map.items():
         if isinstance(element_data["type"], StopZoneType):
             element_type_int = int(element_data["type"])
@@ -94,10 +94,10 @@ def convert_traffic_control_elements(traffic_lights: dict, _objects: dict, map: 
                         "controlled_lanes": lanes,
                     }
 
-                    puffer_elements.append(puffer_element)
+                    puffer_traffic[next_id] = puffer_element
                     next_id += 1
 
-    return puffer_elements
+    return puffer_traffic
 
 
 def _convert_traffic_light_state_to_int(state) -> int:

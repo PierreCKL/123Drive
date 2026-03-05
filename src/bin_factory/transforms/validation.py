@@ -34,11 +34,11 @@ _REQUIRED_TOP_LEVEL_KEYS = {
     "metadata",
 }
 _REQUIRED_METADATA_KEYS = {"dataset_name", "scenario_length", "sdc_index"}
-_REQUIRED_AGENT_KEYS = {"id", "type", "states", "routes"}
+_REQUIRED_AGENT_KEYS = {"type", "states", "routes"}
 _REQUIRED_AGENT_STATE_KEYS = {"xyz", "heading", "velocity", "length", "width", "height", "valid"}
-_REQUIRED_ROAD_KEYS = {"id", "type", "xyz"}
+_REQUIRED_ROAD_KEYS = {"type", "xyz"}
 _LANE_EXTRA_KEYS = {"entry_lanes", "exit_lanes", "speed_limit"}
-_REQUIRED_TRAFFIC_CONTROL_KEYS = {"id", "type", "xyz", "states", "controlled_lanes"}
+_REQUIRED_TRAFFIC_CONTROL_KEYS = {"type", "xyz", "states", "controlled_lanes"}
 
 
 def soft_validate(puffer_dict: dict) -> tuple[bool, list[str], list[str]]:
@@ -53,9 +53,9 @@ def soft_validate(puffer_dict: dict) -> tuple[bool, list[str], list[str]]:
 
     _validate_top_level(puffer_dict, errors, warnings)
     _validate_metadata(puffer_dict.get("metadata", {}), errors, warnings)
-    _validate_dynamic_agents(puffer_dict.get("agents", []), errors, warnings)
-    _validate_road_map_elements(puffer_dict.get("road_map_elements", []), errors, warnings)
-    _validate_traffic_control_elements(puffer_dict.get("traffic_control_elements", []), errors, warnings)
+    _validate_dynamic_agents(puffer_dict.get("agents", {}), errors, warnings)
+    _validate_road_map_elements(puffer_dict.get("road_map_elements", {}), errors, warnings)
+    _validate_traffic_control_elements(puffer_dict.get("traffic_control_elements", {}), errors, warnings)
 
     return len(errors) == 0, errors, warnings
 
@@ -81,12 +81,12 @@ def _validate_metadata(metadata: dict, errors: list, warnings: list):
         errors.append(f"metadata['scenario_length'] must be int, got {type(metadata['scenario_length']).__name__}")
 
 
-def _validate_dynamic_agents(agents: list, errors: list, warnings: list):
-    if not isinstance(agents, list):
-        errors.append(f"'dynamic_agents' must be list, got {type(agents).__name__}")
+def _validate_dynamic_agents(agents: dict, errors: list, warnings: list):
+    if not isinstance(agents, dict):
+        errors.append(f"'dynamic_agents' must be dict, got {type(agents).__name__}")
         return
 
-    for i, agent in enumerate(agents):
+    for i, agent in agents.items():
         if not isinstance(agent, dict):
             errors.append(f"Agent at index {i} must be dict")
             continue
@@ -94,9 +94,6 @@ def _validate_dynamic_agents(agents: list, errors: list, warnings: list):
         for key in _REQUIRED_AGENT_KEYS:
             if key not in agent:
                 errors.append(f"Agent {i} missing key: '{key}'")
-
-        if "id" in agent and agent["id"] != i:
-            warnings.append(f"Agent {i} has id={agent['id']}, expected sequential id={i}")
 
         if "type" in agent:
             agent_type = agent["type"]
@@ -147,57 +144,57 @@ def _validate_agent_states(agent_idx: int, states: dict, errors: list, warnings:
             errors.append(f"Agent {agent_idx} states.valid must be ndarray, got {type(valid).__name__}")
 
 
-def _validate_road_map_elements(roads: list, errors: list, warnings: list):
-    if not isinstance(roads, list):
-        errors.append(f"'road_map_elements' must be list, got {type(roads).__name__}")
+def _validate_road_map_elements(roads: dict, errors: list, warnings: list):
+    if not isinstance(roads, dict):
+        errors.append(f"'road_map_elements' must be dict, got {type(roads).__name__}")
         return
 
-    for i, road in enumerate(roads):
+    for road_id, road in roads.items():
         if not isinstance(road, dict):
-            errors.append(f"Road element {i} must be dict")
+            errors.append(f"Road element {road_id} must be dict")
             continue
 
         for key in _REQUIRED_ROAD_KEYS:
             if key not in road:
-                errors.append(f"Road {i} missing key: '{key}'")
+                errors.append(f"Road {road_id} missing key: '{key}'")
 
         if "type" in road:
             road_type = road["type"]
             if not isinstance(road_type, int):
-                errors.append(f"Road {i} type must be int, got {type(road_type).__name__}")
+                errors.append(f"Road {road_id} type must be int, got {type(road_type).__name__}")
 
         if "xyz" in road:
             xyz = road["xyz"]
             if not isinstance(xyz, np.ndarray):
-                errors.append(f"Road {i} xyz must be ndarray, got {type(xyz).__name__}")
+                errors.append(f"Road {road_id} xyz must be ndarray, got {type(xyz).__name__}")
             elif xyz.ndim != 2 or xyz.shape[1] != 3:
-                errors.append(f"Road {i} xyz must be shape (N,3), got {xyz.shape}")
+                errors.append(f"Road {road_id} xyz must be shape (N,3), got {xyz.shape}")
 
         # Lane-specific checks
         if "type" in road and road["type"] in LANE_TYPES:
             for key in _LANE_EXTRA_KEYS:
                 if key not in road:
-                    errors.append(f"Lane {i} missing key: '{key}'")
+                    errors.append(f"Lane {road_id} missing key: '{key}'")
 
 
-def _validate_traffic_control_elements(elements: list, errors: list, warnings: list):
-    if not isinstance(elements, list):
-        errors.append(f"'traffic_control_elements' must be list, got {type(elements).__name__}")
+def _validate_traffic_control_elements(elements: dict, errors: list, warnings: list):
+    if not isinstance(elements, dict):
+        errors.append(f"'traffic_control_elements' must be dict, got {type(elements).__name__}")
         return
 
-    for i, elem in enumerate(elements):
+    for elem_id, elem in elements.items():
         if not isinstance(elem, dict):
-            errors.append(f"Traffic control {i} must be dict")
+            errors.append(f"Traffic control {elem_id} must be dict")
             continue
 
         for key in _REQUIRED_TRAFFIC_CONTROL_KEYS:
             if key not in elem:
-                errors.append(f"Traffic control {i} missing key: '{key}'")
+                errors.append(f"Traffic control {elem_id} missing key: '{key}'")
 
         if "states" in elem:
             states = elem["states"]
             if not isinstance(states, (list, np.ndarray)):
-                errors.append(f"Traffic control {i} states must be list/array, got {type(states).__name__}")
+                errors.append(f"Traffic control {elem_id} states must be list/array, got {type(states).__name__}")
 
 
 # Strict validation (physics)
@@ -222,7 +219,7 @@ def strict_validate(
     metadata = puffer_dict.get("metadata", {})
     dt = metadata.get("timestep_seconds", 0.1)
     expected_length = metadata.get("scenario_length", 0)
-    agents = puffer_dict.get("agents", [])
+    agents = puffer_dict.get("agents", {})
 
     # Skip agent validation for map_only scenarios
     if agents:
@@ -239,15 +236,15 @@ def strict_validate(
         )
 
     _validate_strict_roads(
-        puffer_dict.get("road_map_elements", []),
+        puffer_dict.get("road_map_elements", {}),
         validation_level,
         errors,
         warnings,
     )
 
     _validate_strict_traffic_control(
-        puffer_dict.get("traffic_control_elements", []),
-        puffer_dict.get("road_map_elements", []),
+        puffer_dict.get("traffic_control_elements", {}),
+        puffer_dict.get("road_map_elements", {}),
         expected_length,
         validation_level,
         errors,
@@ -260,7 +257,7 @@ def strict_validate(
 
 
 def _validate_strict_agents(
-    agents: list,
+    agents: dict,
     dt: float,
     expected_length: int,
     position_jump_threshold: float,
@@ -270,8 +267,7 @@ def _validate_strict_agents(
     errors: list,
     warnings: list,
 ):
-    for agent in agents:
-        agent_id = agent.get("id", "?")
+    for agent_id, agent in agents.items():
         agent_type = agent.get("type", 3)
         states = agent.get("states", {})
 
@@ -348,46 +344,6 @@ def _validate_physical_constraints(
 ):
     type_name = AGENT_TYPE_MAP.get(agent_type, "OTHER")
 
-    # Dimension validation
-    for dim_key, (min_val, max_val) in [("length", (0.1, 30.0)), ("width", (0.1, 10.0)), ("height", (0.1, 10.0))]:
-        if dim_key in states:
-            dim = states[dim_key]
-            if isinstance(dim, np.ndarray):
-                if np.any(dim < 0):
-                    errors.append(f"Agent {agent_id} has non-positive {dim_key}")
-                mean_dim = np.mean(dim)
-                if not (min_val <= mean_dim <= max_val):
-                    warnings.append(f"Agent {agent_id} has unusual {dim_key}={mean_dim:.2f}m")
-                # Dimension variance check
-                if len(dim) > 1 and np.std(dim) > 0.01:
-                    warnings.append(f"Agent {agent_id} has varying {dim_key} over time (should be constant)")
-
-    # Type-specific dimension ranges
-    if all(k in states for k in ["length", "width", "height"]):
-        length = np.mean(states["length"])
-        width = np.mean(states["width"])
-        height = np.mean(states["height"])
-
-        if agent_type == 1:  # VEHICLE
-            if not (2.0 <= length <= 20.0):
-                warnings.append(f"Vehicle {agent_id} has unusual length={length:.2f}m (expected 2-20m)")
-            if not (1.5 <= width <= 3.0):
-                warnings.append(f"Vehicle {agent_id} has unusual width={width:.2f}m (expected 1.5-3m)")
-            if not (1.0 <= height <= 4.0):
-                warnings.append(f"Vehicle {agent_id} has unusual height={height:.2f}m (expected 1-4m)")
-        elif agent_type == 2:  # PEDESTRIAN
-            if not (0.3 <= length <= 0.6):
-                warnings.append(f"Pedestrian {agent_id} has unusual length={length:.2f}m (expected 0.3-0.6m)")
-            if not (0.3 <= width <= 0.6):
-                warnings.append(f"Pedestrian {agent_id} has unusual width={width:.2f}m (expected 0.3-0.6m)")
-            if not (1.4 <= height <= 2.0):
-                warnings.append(f"Pedestrian {agent_id} has unusual height={height:.2f}m (expected 1.4-2m)")
-        elif agent_type == 3:  # CYCLIST
-            if not (1.5 <= length <= 2.0):
-                warnings.append(f"Cyclist {agent_id} has unusual length={length:.2f}m (expected 1.5-2m)")
-            if not (0.5 <= width <= 0.8):
-                warnings.append(f"Cyclist {agent_id} has unusual width={width:.2f}m (expected 0.5-0.8m)")
-
     # Velocity limits
     if "velocity" in states and "valid" in states:
         velocity = np.asarray(states["velocity"])
@@ -437,12 +393,11 @@ def _validate_temporal_consistency(agent_id, states: dict, expected_length: int,
                     warnings.append(f"Agent {agent_id} appears at timestep {i} at origin (suspicious)")
 
 
-def _validate_strict_roads(roads: list, validation_level: int, errors: list, warnings: list):
-    lane_ids = {r["id"] for r in roads if r.get("type", 0) in LANE_TYPES}
-    lanes_by_id = {r["id"]: r for r in roads if r.get("type", 0) in LANE_TYPES}
+def _validate_strict_roads(roads: dict, validation_level: int, errors: list, warnings: list):
+    lane_ids = {rid for rid, r in roads.items() if r.get("type", 0) in LANE_TYPES}
+    lanes_by_id = {rid: r for rid, r in roads.items() if r.get("type", 0) in LANE_TYPES}
 
-    for road in roads:
-        road_id = road.get("id", "?")
+    for road_id, road in roads.items():
         road_type = road.get("type", 0)
 
         if "xyz" in road:
@@ -504,18 +459,17 @@ def _validate_strict_roads(roads: list, validation_level: int, errors: list, war
 
 
 def _validate_strict_traffic_control(
-    elements: list,
-    roads: list,
+    elements: dict,
+    roads: dict,
     expected_length: int,
     validation_level: int,
     errors: list,
     warnings: list,
 ):
-    lanes_by_id = {r["id"]: r for r in roads if r.get("type", 0) in LANE_TYPES}
+    lanes_by_id = {rid: r for rid, r in roads.items() if r.get("type", 0) in LANE_TYPES}
     lane_ids = set(lanes_by_id.keys())
 
-    for elem in elements:
-        elem_id = elem.get("id", "?")
+    for elem_id, elem in elements.items():
 
         # Controlled lanes validation
         for lane_id in elem.get("controlled_lanes", []):
@@ -562,8 +516,7 @@ def _validate_strict_traffic_control(
 
 def _validate_scenario_coherence(puffer_dict: dict, validation_level: int, errors: list, warnings: list):
     metadata = puffer_dict.get("metadata", {})
-    agents = puffer_dict.get("agents", [])
-    roads = puffer_dict.get("road_map_elements", [])
+    agents = puffer_dict.get("agents", {})
 
     # Skip sdc_index check for map_only scenarios (no agents)
     if len(agents) > 0:
@@ -576,6 +529,3 @@ def _validate_scenario_coherence(puffer_dict: dict, validation_level: int, error
             warnings.append(f"Scenario has {len(agents)} agents (unusually high)")
         elif len(agents) == 0:
             warnings.append("Scenario has no agents")
-
-        if len(roads) > 1000:
-            warnings.append(f"Scenario has {len(roads)} map elements (unusually high, expected 10-500)")

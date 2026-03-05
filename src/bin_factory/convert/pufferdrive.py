@@ -46,13 +46,50 @@ def convert_to_puffer_dict(
         "tracks_to_predict": [],
     }
 
-    return {
+    puffer_dict = {
         "scenario_id": scenario["id"],
         "agents": puffer_agents,
         "road_map_elements": road_map_elements,
         "traffic_control_elements": traffic_control_elements,
         "metadata": puffer_metadata,
     }
+
+    return _reindex_puffer_dict(puffer_dict)
+
+
+def _reindex_puffer_dict(puffer_dict: dict) -> dict:
+    """
+    Re-indexes road map elements and traffic control elements to have contiguous integer IDs starting from 0.
+    Also updates agent routes to use the new road IDs.
+
+    Args:
+        puffer_dict: The Puffer scenario dictionary to re-index.
+    Returns:
+        The re-indexed Puffer scenario dictionary.
+    """
+    road_map_elements: dict = puffer_dict["road_map_elements"]
+    traffic_control_elements = puffer_dict["traffic_control_elements"]
+
+    road_id_to_idx = {road_id: idx for idx, road_id in enumerate(road_map_elements.keys())}
+
+    for idx, road in enumerate(road_map_elements.values()):
+        road["id"] = idx
+        if "entry_lanes" in road:
+            road["entry_lanes"] = [road_id_to_idx[lid] for lid in road["entry_lanes"]]
+        if "exit_lanes" in road:
+            road["exit_lanes"] = [road_id_to_idx[lid] for lid in road["exit_lanes"]]
+
+    for idx, tc in enumerate(traffic_control_elements.values()):
+        tc["id"] = idx
+        tc["controlled_lanes"] = [road_id_to_idx[lid] for lid in tc["controlled_lanes"]]
+
+    for agent in puffer_dict["agents"].values():
+        agent["routes"] = [
+            [road_id_to_idx[lid] for lid in route]
+            for route in agent["routes"]
+        ]
+
+    return puffer_dict
 
 
 def puffer_dict_to_binary(puffer_dict: dict, map_id: int = 0) -> bytes:
@@ -65,10 +102,9 @@ def puffer_dict_to_binary(puffer_dict: dict, map_id: int = 0) -> bytes:
     buffer.extend(struct.pack("iii", len(agents), len(road_map_elements), len(traffic_control_elements)))
 
     # Agents
-    for agent in agents:
-        agent_id = int(agent["id"])
+    for agent in agents.values():
         agent_type = int(agent["type"])
-        buffer.extend(struct.pack("ii", agent_id, agent_type))
+        buffer.extend(struct.pack("i", agent_type))
 
         states = agent["states"]
         xyz = np.asarray(states["xyz"], dtype=np.float32)
@@ -123,10 +159,9 @@ def puffer_dict_to_binary(puffer_dict: dict, map_id: int = 0) -> bytes:
         buffer.extend(struct.pack("i", mark_as_expert))
 
     # Road Map Elements
-    for road in road_map_elements:
-        road_id = int(road["id"])
+    for road in road_map_elements.values():
         road_type = int(road["type"])
-        buffer.extend(struct.pack("ii", road_id, road_type))
+        buffer.extend(struct.pack("i", road_type))
 
         xyz = np.asarray(road["xyz"], dtype=np.float32)
         segment_length = len(xyz)
@@ -150,10 +185,9 @@ def puffer_dict_to_binary(puffer_dict: dict, map_id: int = 0) -> bytes:
             buffer.extend(struct.pack("f", road["speed_limit"]))
 
     # Traffic Control Elements
-    for element in traffic_control_elements:
-        traffic_id = int(element["id"])
+    for element in traffic_control_elements.values():
         traffic_type = int(element["type"])
-        buffer.extend(struct.pack("ii", traffic_id, traffic_type))
+        buffer.extend(struct.pack("i", traffic_type))
 
         xyz = element["xyz"]
         if isinstance(xyz, list):

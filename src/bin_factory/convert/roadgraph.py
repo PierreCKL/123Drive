@@ -18,12 +18,9 @@ FILTERED_TYPES = []
 REVERGE_ROAD_EDGE_DATASETS = ["av2", "nuplan", "carla"]
 
 
-def convert_road_map_elements(
-    static_map_elements: dict,
-    dataset_name: str = "",
-) -> list[dict]:
+def convert_road_map_elements(static_map_elements: dict, dataset_name: str = "") -> dict:
     """Convert static map elements from intermediate format to Puffer road_map_elements."""
-    puffer_elements = []
+    puffer_road = {}
 
     for element_id, element_data in static_map_elements.items():
         element_type = element_data["type"]
@@ -55,7 +52,6 @@ def convert_road_map_elements(
             xyz = element_data["polygon"]
 
         puffer_element = {
-            "id": element_id,
             "type": element_type_int,
             "xyz": xyz,
         }
@@ -67,9 +63,9 @@ def convert_road_map_elements(
             puffer_element["exit_lanes"] = element_data["exit_lanes"]
             puffer_element["neighbors"] = []
 
-        puffer_elements.append(puffer_element)
+        puffer_road[element_id] = puffer_element
 
-    return puffer_elements
+    return puffer_road
 
 
 def _convert_map_element_type_to_int(element_type: SerialIntEnum) -> int:

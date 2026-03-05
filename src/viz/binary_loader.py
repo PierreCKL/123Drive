@@ -74,20 +74,20 @@ def load_puffer_binary(binary_path: str | Path) -> dict:
 
         # Read agents
         dynamic_agents = []
-        for _ in range(num_agents):
-            agent = _read_dynamic_agent(f)
+        for idx in range(num_agents):
+            agent = _read_dynamic_agent(f, idx)
             dynamic_agents.append(agent)
 
         # Read roads
         road_map_elements = []
-        for _ in range(num_roads):
-            road = _read_road_map_element(f)
+        for idx in range(num_roads):
+            road = _read_road_map_element(f, idx)
             road_map_elements.append(road)
 
         # Read traffic controls
         traffic_control_elements = []
-        for _ in range(num_traffic):
-            traffic = _read_traffic_control_element(f)
+        for idx in range(num_traffic):
+            traffic = _read_traffic_control_element(f, idx)
             traffic_control_elements.append(traffic)
 
         # Read metadata
@@ -134,10 +134,9 @@ def load_puffer_binary(binary_path: str | Path) -> dict:
     }
 
 
-def _read_dynamic_agent(f) -> dict:
+def _read_dynamic_agent(f, idx: int) -> dict:
     """Read a DynamicAgent from binary file."""
-    # Read ID and type
-    agent_id = struct.unpack("i", f.read(4))[0]
+    # Read type (id is derived from array index)
     agent_type = struct.unpack("i", f.read(4))[0]
 
     # Read trajectory length
@@ -185,7 +184,7 @@ def _read_dynamic_agent(f) -> dict:
     _mark_as_expert = struct.unpack("i", f.read(4))[0]
 
     return {
-        "id": agent_id,
+        "id": idx,
         "type": agent_type,
         "states": {
             "xyz": xyz,
@@ -200,10 +199,9 @@ def _read_dynamic_agent(f) -> dict:
     }
 
 
-def _read_road_map_element(f) -> dict:
+def _read_road_map_element(f, idx: int) -> dict:
     """Read a RoadMapElement from binary file."""
-    # Read ID and type
-    road_id = struct.unpack("i", f.read(4))[0]
+    # Read type (id is derived from array index)
     road_type = struct.unpack("i", f.read(4))[0]
 
     # Read segment length
@@ -237,7 +235,7 @@ def _read_road_map_element(f) -> dict:
         speed_limit = struct.unpack("f", f.read(4))[0]
 
     return {
-        "id": road_id,
+        "id": idx,
         "type": road_type,
         "xyz": xyz,
         "entry_lanes": entry_lanes,
@@ -246,10 +244,9 @@ def _read_road_map_element(f) -> dict:
     }
 
 
-def _read_traffic_control_element(f) -> dict:
+def _read_traffic_control_element(f, idx: int) -> dict:
     """Read a TrafficControlElement from binary file."""
-    # Read ID and type
-    traffic_id = struct.unpack("i", f.read(4))[0]
+    # Read type (id is derived from array index)
     traffic_type = struct.unpack("i", f.read(4))[0]
 
     # Read position
@@ -270,7 +267,7 @@ def _read_traffic_control_element(f) -> dict:
         controlled_lanes = list(struct.unpack(f"{num_controlled_lanes}i", f.read(4 * num_controlled_lanes)))
 
     return {
-        "id": traffic_id,
+        "id": idx,
         "type": traffic_type,
         "xyz": np.array([x, y, z]),
         "states": states,

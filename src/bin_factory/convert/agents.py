@@ -18,7 +18,7 @@ def convert_agents(
     road_map_elements: dict,
     min_route_valid_points: int = 0,
     route_check_timestep: int = 0,
-) -> tuple[list[dict], int]:
+) -> tuple[dict, int]:
     """
     Convert dynamic agents from intermediate format to Puffer format.
 
@@ -31,7 +31,7 @@ def convert_agents(
     Returns:
         Tuple of (list of converted agents, sdc_index)
     """
-    puffer_agents = []
+    puffer_agents = {}
     sdc_index = -1
 
     # Extract lane centers once for all agents (optimization)
@@ -97,7 +97,7 @@ def convert_agents(
             "routes": agent_routes,
         }
 
-        puffer_agents.append(puffer_agent)
+        puffer_agents[agent_id] = puffer_agent
 
     return puffer_agents, sdc_index
 
